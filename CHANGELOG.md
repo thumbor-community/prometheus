@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 This project adheres to [CHANGELOG](http://keepachangelog.com).
 
+## [4.1.0] - 2025-12-12
+### Added
+- Add opt-in histogram mode via `PROMETHEUS_USE_HISTOGRAMS` config for accurate percentile calculations (p50, p95, p99)
+- Add configurable `PROMETHEUS_LATENCY_BUCKETS` for customizing histogram bucket boundaries
+- Histogram metrics use seconds (Prometheus standard), Summary metrics remain in milliseconds for backwards compatibility
+
 ## [4.0.0] - 2025-04-05
 ### Changed *breaking*
 - Renamed `original_image.fetch` metric to `original_image.fetch.count` and

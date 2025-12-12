@@ -21,7 +21,51 @@ METRICS = 'tc_prometheus.metrics.prometheus_metrics'
 
 # optional with defaults
 PROMETHEUS_SCRAPE_PORT = 8000 # Port the prometheus client should listen on
+
+# Histogram mode (opt-in feature for percentile calculations)
+PROMETHEUS_USE_HISTOGRAMS = False # Set to True to enable histogram metrics instead of summaries
+PROMETHEUS_LATENCY_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0] # Bucket boundaries in seconds
 ```
+
+### Histogram vs Summary Metrics
+
+By default, `tc_prometheus` uses **Summary** metrics for timing/latency measurements. This maintains backwards compatibility with existing installations.
+
+For more detailed latency analysis including percentile calculations (p50, p95, p99), you can opt in to **Histogram** metrics:
+
+```python
+# Enable histogram mode for better percentile calculations
+PROMETHEUS_USE_HISTOGRAMS = True
+
+# Customize bucket boundaries to match your latency profile
+# Buckets are in seconds (Thumbor's millisecond values are automatically converted)
+# Default: [0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0]
+# Example for fast CDN-backed serving (50ms-5s typical):
+PROMETHEUS_LATENCY_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0]
+# Example for slower processing (100ms-1min typical):
+PROMETHEUS_LATENCY_BUCKETS = [0.1, 0.5, 1.0, 5.0, 10.0, 30.0, 60.0]
+
+# Note: When using histograms, metric values are stored in seconds (Prometheus best practice).
+# Summary mode (default) continues to use milliseconds for backwards compatibility.
+```
+
+**Important:** Switching from Summary to Histogram changes the metric type and will break existing dashboards and alerts. Plan your migration carefully:
+
+1. Histogram metrics expose `_bucket`, `_count`, and `_sum` time series
+2. Summary metrics expose quantiles directly (`_sum`, `_count`)
+3. **Unit change**: Histogram values are in seconds, Summary values are in milliseconds
+4. You'll need to update PromQL queries, dashboards, and alerts when switching
+
+**When to use Histograms:**
+- You need accurate percentile calculations (p95, p99)
+- You want to aggregate latencies across multiple instances
+- You need more granular latency distribution visibility
+- You're willing to update dashboards/alerts for the migration
+
+**When to keep Summaries:**
+- You have existing dashboards and alerts that would break
+- You don't need detailed percentile analysis
+- You want to minimize cardinality in your metrics
 
 ## Multiprocess support
 
