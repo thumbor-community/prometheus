@@ -9,6 +9,8 @@ This project adheres to [CHANGELOG](http://keepachangelog.com).
 - Add configurable `PROMETHEUS_LATENCY_BUCKETS` for customizing histogram bucket boundaries
 - Histogram metrics use seconds (Prometheus standard), Summary metrics remain in milliseconds for backwards compatibility
 
+([jcord04](https://github.com/jcord04))
+
 ## [4.0.0] - 2025-04-05
 ### Changed *breaking*
 - Renamed `original_image.fetch` metric to `original_image.fetch.count` and
