@@ -8,7 +8,7 @@
 
 from os import environ
 
-from prometheus_client import Counter, start_http_server, Summary, multiprocess
+from prometheus_client import Counter, Histogram, start_http_server, Summary, multiprocess
 from prometheus_client.core import CollectorRegistry
 from thumbor.metrics import BaseMetrics
 
@@ -31,6 +31,7 @@ class Metrics(BaseMetrics):
             Metrics.http_server_started = True
             Metrics.counters = {}
             Metrics.summaries = {}
+            Metrics.histograms = {}
 
         # hard coded mapping right now
         self.mapping = {
@@ -59,15 +60,32 @@ class Metrics(BaseMetrics):
     def timing(self, metricname, value):
         name, labels = self.__data(metricname)
 
-        if name not in Metrics.summaries:
-            Metrics.summaries[name] = Summary(name, name, labels.keys())
+        if self.config.PROMETHEUS_USE_HISTOGRAMS:
+            # Use Histogram for better percentile calculations
+            # Convert milliseconds to seconds for Prometheus best practices
+            value_in_seconds = value / 1000.0
 
-        summary = Metrics.summaries[name]
+            if name not in Metrics.histograms:
+                buckets = self.config.PROMETHEUS_LATENCY_BUCKETS
+                Metrics.histograms[name] = Histogram(name, name, labels.keys(), buckets=buckets)
 
-        if len(labels) != 0:
-            summary = summary.labels(**labels)
+            metric = Metrics.histograms[name]
 
-        summary.observe(value)
+            if len(labels) != 0:
+                metric = metric.labels(**labels)
+
+            metric.observe(value_in_seconds)
+        else:
+            # Use Summary with millisecond values for backwards compatibility (default behavior)
+            if name not in Metrics.summaries:
+                Metrics.summaries[name] = Summary(name, name, labels.keys())
+
+            metric = Metrics.summaries[name]
+
+            if len(labels) != 0:
+                metric = metric.labels(**labels)
+
+            metric.observe(value)
 
     def __data(self, metricname):
         basename = self.__basename(metricname)

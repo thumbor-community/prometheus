@@ -55,11 +55,11 @@ class PrometheusEndpoint(MetricsContext):
     def setUp(self):
         super().setUp()
         self.http_client = HTTPClient()
-        
+
     def tearDown(self):
         super().tearDown()
         self.http_client.close()
-    
+
     def test_should_present_metrics(self):
         self.context.metrics.incr('test.counter')
         self.context.metrics.incr('test.counter', 5)
@@ -81,3 +81,35 @@ class PrometheusEndpoint(MetricsContext):
         expect(body).to_include('thumbor_test_timer_count 2')
         expect(body).to_include('thumbor_test_timer_sum 500')
         expect(body).to_include('thumbor_response_status_total{statuscode="200"} 1')
+
+
+class PrometheusHistogramMode(TestCase):
+    def setUp(self):
+        self.config = Config()
+        self.config.METRICS = 'tc_prometheus.metrics.prometheus_metrics'
+        self.config.PROMETHEUS_SCRAPE_PORT = '8003'
+        self.config.PROMETHEUS_USE_HISTOGRAMS = True
+        self.config.PROMETHEUS_LATENCY_BUCKETS = [0.01, 0.05, 0.1, 0.5, 1.0]
+
+        self.importer = Importer(self.config)
+        self.importer.import_modules()
+
+        self.context = Context(None, self.config, self.importer)
+
+    def test_should_use_histogram_when_enabled(self):
+        self.context.metrics.timing('histogram.timer', 0.025)
+        self.context.metrics.timing('histogram.timer', 0.075)
+        self.context.metrics.timing('histogram.timer', 0.150)
+
+        # Verify histogram was created with correct configuration
+        metric_name = 'thumbor_histogram_timer'
+        histograms = tc_prometheus.metrics.prometheus_metrics.Metrics.histograms
+
+        expect(metric_name in histograms).to_be_true()
+
+        histogram = histograms[metric_name]
+        expect(histogram).Not.to_be_null()
+
+        # Verify the histogram is configured with custom buckets
+        # The histogram should have the buckets we configured
+        expect(histogram._upper_bounds).to_equal([0.01, 0.05, 0.1, 0.5, 1.0, float('inf')])
